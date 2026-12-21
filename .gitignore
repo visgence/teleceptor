@@ -1,4 +1,4 @@
-led / optimized / DLL files
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *~
@@ -60,8 +60,6 @@ node_modules/
 webpack-stats.json
 npm-debug.log.*
 
-config/config.json
-database/
 
 # Output of collectstatic
 staticfiles/
