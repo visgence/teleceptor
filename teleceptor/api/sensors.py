@@ -68,50 +68,6 @@ class Sensors(APIView):
         return Response(data)
 
     # @require()
-    def post(self, request):
-        """POST"""
-
-        logging.debug("POST request to sensors.")
-
-        returnData = {}
-        try:
-            data = json.loads(request.body.read())
-        except ValueError:
-            # no json object to decode, just use an empty dictionary
-            return json.dumps({'error': 'mangled json'}).encode('utf-8')
-
-        logging.debug("Request body: %s", data)
-
-        if 'uuid' not in data:
-            return json.dumps({'error': 'A UUID is needed.'}, indent=4).encode('utf-8')
-        sensor_data = {
-            "sensor_IOtype": False,
-            "name": data["uuid"],
-            "uuid": data["uuid"]
-        }
-
-        if 'in' in data:
-            sensor_data['sensor_IOtype'] = True
-        if 'name' in data:
-            sensor_data['name'] = data['name']
-        if 'last_calibration' in data:
-            sensor_data['last_calibration'] = data['last_calibration']
-
-        try:
-            sensor_info = Sensors.updateSensor(data=sensor_data)
-        except Exception as e:
-            Sensors.createSensor(sensor_data)
-        try:
-            sensor = Sensors.updateSensor(data)
-            returnData['sensor'] = sensor
-        except Exception as e:
-            logging.error("Sensor with id %s doesn't exist.", str(data['uuid']))
-            returnData['error'] = "Sensor with id %s doesn't exist." % data['uuid']
-
-        logging.debug("Finished PUT request to sensors.")
-        return json.dumps(returnData, indent=4).encode('utf-8')
-
-    # @require()
     def put(self, request):
         """
         Updates the sensor with uuid `sensor_id`.
@@ -150,36 +106,6 @@ class Sensors(APIView):
         logging.debug("Finished PUT request to sensors.")
         return Response(returnData)
 
-    # @require()
-    def delete(self, sensor_id):
-        """
-        Deletes the sensor with uuid `sensor_id`.
-
-        This function cannot be undone, but the sensor may be created again
-        in a separate transaction.
-
-        :param sensor_id: The UUID of a sensor
-        :type sensor_id: str
-
-        :returns: Dictionary -- A JSON object with an 'error' key if an error occured or 'sensor' key if update succeeded.
-        If 'error', the value is an error string. If 'sensor', the value is a JSON object representing the deleted sensor in the database.
-
-        .. seealso:: `models.Sensor`
-        """
-        logging.debug("DELETE request to sensors.")
-
-        returnData = {}
-
-        deleted_sensor = deleteSensor(sensor_id)
-        if deleted_sensor is None:
-            returnData['error'] = "Sensor with id %s could not be deleted." % sensor_id
-        else:
-            returnData['sensor'] = deleted_sensor
-
-        logging.debug("Finished DELETE request to sensors.")
-        return json.dumps(returnData, indent=4).encode('utf-8')
-
-    # expects sensor to be a Sensor() from model
     @staticmethod
     def createSensor(sensor_data):
         """
@@ -266,55 +192,6 @@ class Sensors(APIView):
             logging.error("Input timestamp is None.")
 
         return _updateCalibration(sensor, coefficients, timestamp)
-
-
-def deleteSensor(sensor_id):
-    """
-    Deletes the sensor with given uuid.
-
-    :param sensor_id: The UUID of a sensor.
-    :type sensor_id: str.
-
-    :returns: Dictionary -- The dictionary representation of the sensor that was deleted if successful; otherwise None.
-
-    .. seealso::
-        `models.Sensor`
-        `sensors.DELETE
-    """
-    logging.debug("Deleting sensor %s", sensor_id)
-
-    try:
-        sensor = Sensor.objects.delete(uuid=sensor_id)
-        logging.debug("Got Sensor.")
-        return sensor
-    except Exception as e:
-        logging.error("Requested sensor %s does not exist.", str(sensor_id))
-        return None
-
-
-def getSensor(sensor_id):
-    """
-    :param sensor_id: The id of the sensor to query on.
-    "param session: Optional session context. If None, this function creates its own context. Otherwise, uses this context.
-
-    :returns: Dictionary -- A dictionary representing the sensor (as described in Models.Sensor) if found, else None
-
-    :raises: NoResultFound -- If a sensor with id sensor_id was not found.
-    """
-
-    # logging.debug("Getting Sensor %s", str(sensor_id))
-    return Sensor.objects.get(uuid=sensor_id)
-
-
-def getAllSensors():
-    """
-    Returns the view of every sensor in the database.
-
-    :returns: Dictionary -- A list of dictionaries representing all sensors in the database.
-    """
-    # logging.debug("Getting all sensors.")
-    sensors = Sensor.objects.all().order_by('name')
-    return [s.to_dict() for s in sensors]
 
 
 def _updateSensor(data):

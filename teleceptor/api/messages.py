@@ -19,7 +19,7 @@ from time import time
 import logging
 
 # Local Imports
-from teleceptor.models import Sensor, MessageQueue, Message
+from teleceptor.models import MessageQueue, Message
 from django.conf import settings
 
 

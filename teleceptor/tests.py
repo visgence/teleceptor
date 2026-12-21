@@ -86,7 +86,9 @@ class AccessTest(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        from django.contrib.auth.models import Group, User
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        User = get_user_model()
         from rest_framework.authtoken.models import Token
 
         cls.ts = int(time.time()) // 60 * 60
@@ -258,3 +260,13 @@ class AccessTest(TestCase):
         # 403 rather than 401: session auth is listed first and sends no WWW-Authenticate.
         self.assertEqual(response.status_code, 403)
         self.assertNotIn('sensors', response.json())
+
+    # --- removed endpoints ---
+
+    def test_post_and_delete_not_supported(self):
+        for user, expected in ((self.admin, 405), (self.member, 403)):
+            self.client.force_login(user)
+            for url in ('/api/sensors', '/api/datastreams', '/api/readings/'):
+                self.assertEqual(self.client.post(url, data='{}', content_type='application/json').status_code, expected, url)
+            for url in (f'/api/sensors/{self.mine.uuid}', f'/api/datastreams/{self.my_stream.id}'):
+                self.assertEqual(self.client.delete(url).status_code, expected, url)

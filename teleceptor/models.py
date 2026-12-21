@@ -63,23 +63,15 @@ class MessageQueue(models.Model):
     """
 
     id = ULIDField(default=new_ulid, primary_key=True, editable=False)
-    # messages = models.ForeignKey('Message', on_delete=models.CASCADE)
     sensor = models.ForeignKey('Sensor', on_delete=models.PROTECT)
 
     def to_dict(self):
         """dict"""
-        data = {
-            'id': self.id,
-            'sensor_id': self.sensor.id
+        return {
+            'id': str(self.id),
+            'sensor_id': self.sensor_id,
+            'messages': [m.to_dict() for m in self.message_set.all()],
         }
-
-        if self.messages is not None:
-            try:
-                data['messages'] = [m.to_dict() for m in self.messages]
-            except TypeError:
-                data['messages'] = self.messages.to_dict()
-
-        return data
 
 
 class Message(models.Model):

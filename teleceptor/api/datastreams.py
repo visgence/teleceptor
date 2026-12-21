@@ -52,11 +52,9 @@ Authors: Victor Szczepanski
 """
 
 # System Imports
-import re
 from rest_framework.response import Response
 from rest_framework.views import APIView
 import logging
-import json
 
 # Local Imports
 from teleceptor.models import DataStream, Path
@@ -164,11 +162,6 @@ class DataStreams(APIView):
     
         return Response(data)
         
-    def post(self, stream_id=None):
-        # TODO: Implement this for datastream creation
-        logging.error("POST request to datastreams. This API end point is not implemented.")
-        pass
-
     def put(self, request, *args, **kwargs):
         stream_id = kwargs.get('datastream', None)
         
@@ -217,63 +210,6 @@ class DataStreams(APIView):
         logging.debug("Finished PUT request to datastream.")
         return Response(returnData)
 
-    def delete(self, stream_id):
-        """
-        Deletes the DataStream with id `stream_id`.
-
-        This function cannot be undone, but the stream may be created again
-        in a separate transaction.
-
-        :param stream_id: The id of a DataStream
-        :type stream_id: int
-
-        :returns:
-            A JSON object with an 'error' key if an error occured or 'datastream' key if update succeeded.
-            If 'error', the value is an error string. If 'datastream', the value is a JSON object representing the deleted DataStream in the database.
-
-        .. seealso::
-            `models.DataStream`
-        """
-        logging.debug("DELETE request to datastreams for stream with id {}".format(stream_id))
-        # cherrypy.response.headers['Content-Type'] = 'application/json'
-        # data = {}
-        # statusCode = "200"
-        # with sessionScope() as s:
-        #     try:
-        #         deletedStream = deleteDatastream(s, stream_id)
-
-        #         if deletedStream is None:
-        #             data['error'] = "Datastream with id {} could not be deleted.".format(stream_id)
-        #             statusCode = "400"
-        #         else:
-        #             data['datastream'] = deletedStream
-        #     except Exception as e:
-        #         logging.exception("Unexpected error while deleting datastream {}".format(stream_id))
-        #         data['error'] = "Unexpected error occurred while deleting datastream {}: {}".format(stream_id, e)
-        # cherrypy.response.status = statusCode
-        # logging.debug("Finished DELETE request to datastreams.")
-        # return json.dumps(data, indent=4).encode('utf-8')
-
-    @staticmethod
-    def createDatastream(datastream=None):
-        """
-        Creates a datastream with given options.
-        Convience function that adds the given `datastream` to the database in `session`. If `datastream` is None, this function does nothing.
-        expects datastream to be a DataStream() from models
-
-        :param session: Existing context into a sqlalchemy database session. Can be created by a call to `sessionScope()`
-        :type session: context object from `sessionScope()`
-        :param datastream: `DataStream` object to add to the database.
-        :type datastream: DataStream, optional
-
-        .. note:
-            This function is *not* idempotent. That is, multiple calls to this function with the same input `datastream` will create multiple `DataStream` objects in the database.
-        """
-        if datastream is not None:
-            logging.debug("Creating datastream with options: %s", str(datastream.to_dict()))
-            DataStream.objects.create(datastream)
-        else:
-            logging.error("Provided datastream to createDatastream method is None.")
 
     @staticmethod
     def updateStream(data):
@@ -297,38 +233,10 @@ class DataStreams(APIView):
         return _updateStream(data)
 
 
-def deleteDatastream(session, datastream_id):
-    """
-    Deletes a datastream with the given `datastream_id` and its associated sensor.
-
-
-    :param session: Existing context into a sqlalchemy database session. Can be created by a call to `sessionScope()`
-    :type session: context object from `sessionScope()`
-    :param datastream_id: id of the datastream to delete.
-    :type datastrea,_id: int
-
-    :returns:
-        The dictionary representation of the datastream that was deleted if successful; otherwise None.
-
-    .. seealso::
-        `models.DataStream`
-        `datastreams.DELETE
-    """
-
-    try:
-        stream = DataStream.objects.delete(id=datastream_id)
-        logging.debug("Deleting datastream...")
-        return stream
-    except Exception as e:
-        logging.error("Requested datastream {} does not exist.".format(datastream_id))
-
-        return None
-
-
 def _updateStream(data):
     """_updateStream"""
     stream = DataStream.objects.get(id=data['id'])
-    logging.debug("Update Stream", stream.to_dict())
+    logging.debug("Update stream %s", stream.to_dict())
     for key, value in data.items():
         if key == "id":
             continue
@@ -357,48 +265,6 @@ def _updateStream(data):
     return stream.to_dict()
 
 
-def clean_inputs(inputs):
-    """
-    Checks that the supplied inputs only contains valid parameters for filtering Datastreams.
-
-    :returns:
-        Dictionary with valid parameters taken from provided inputs.
-    """
-
-    validInputs = {
-        'sensor': '^[a-zA-Z0-9_.]+$',
-        'filter': '^[a-zA-Z0-9_.-]+$',
-        'word': '^[a-zA-Z0-9_.-/]+$'
-    }
-    valueConversions = {
-        'null': None
-    }
-    safeInputs = {}
-    for key, value in inputs.items():
-        if key not in validInputs:
-            return None
-        if value in valueConversions:
-            value = valueConversions[value]
-        elif re.match(validInputs[key], value) is None:
-            return None
-        safeInputs[key] = value
-    return safeInputs
-
-
-def get_datastream(datastream_id, session=None):
-    """
-    Tries to get a datastream from the database with the provided datastream_id.
-    Optionally uses a provided session context to interact with the database.
-
-    :param datastream_id: ID of the datastream.
-    :param session:
-
-    :returns:
-        The dictionary view of the datastream.
-
-    :raises:
-        noResultFound: If no datastream matches the datastream_id.
-    """
     # if session is None:
     #     with sessionScope() as s:
     #         session = s
@@ -429,20 +295,6 @@ def get_datastream_by_sensorid(sensor_id, session=None):
     return stream
 
 
-def get_datastream_by_name(datastream_name, session=None):
-    """
-    Tries to get a datastream from the database with the provided sensor_id.
-    Optionally uses a provided session context to interact with the database.
-
-    :param sensor_id: ID of the sensor to retrieve the datastream for.
-    :param session:
-
-    :returns:
-        The dictionary view of the datastream.
-
-    :raises:
-        NoResultFound: If no datastream matches the datastream_id.
-    """
     # if session is None:
     #     with sessionScope() as s:
     #         session = s
@@ -450,16 +302,6 @@ def get_datastream_by_name(datastream_name, session=None):
     # return stream.to_dict()
 
 
-def filter_datastreams(session=None, **filter_args):
-    """
-    Tries to get all datastreams from the database.
-    Optionally uses a provided session context to interact with the database.
-
-    :param session:
-
-    "returns:
-        A list of dictionary views of the datastreams currently in the database.
-    """
     # inputs = clean_inputs(filter_args)
     # if session is None:
     #     with sessionScope() as s:
