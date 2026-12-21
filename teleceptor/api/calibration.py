@@ -7,9 +7,11 @@ import logging
 # Local Imports
 from django.conf import settings
 from teleceptor.models import Calibration
+from teleceptor.access import ReadOnlyUnlessSuperuser, visible_sensors
 
 class Calibrations(APIView):
     exposed = True
+    permission_classes = (ReadOnlyUnlessSuperuser,)
 
     if settings.DEBUG:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)
@@ -24,11 +26,14 @@ class Calibrations(APIView):
         logging.debug(f"Calibration Sensor id {sensor_id}")
         data = {}
         q = {}
+        # Calibration.sensor holds the sensor uuid as a string.
+        visible = Calibration.objects.filter(
+            sensor__in=visible_sensors(request.user).values('uuid'))
         if calibration_id is not None:
-            q = Calibration.objects.filter(id=calibration_id).order_by('timestamp')
+            q = visible.filter(id=calibration_id).order_by('timestamp')
         if sensor_id is not None:
             logging.debug('Found sensor id: %s', str(sensor_id))
-            q = Calibration.objects.filter(sensor=sensor_id).order_by('timestamp')
+            q = visible.filter(sensor=sensor_id).order_by('timestamp')
 
         logging.debug('Making query: %s', str(q))
         try:

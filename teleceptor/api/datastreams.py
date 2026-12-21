@@ -60,14 +60,14 @@ import json
 
 # Local Imports
 from teleceptor.models import DataStream, Path
-from django.core.exceptions import ObjectDoesNotExist
+from teleceptor.access import DATASTREAM_EDITABLE_FIELDS, DataStreamPermission, visible_datastreams
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.conf import settings
 
 
 class DataStreams(APIView):
     exposed = True
-    permission_classes = ()
-    authentication_classes = ()
+    permission_classes = (DataStreamPermission,)
 
     if settings.DEBUG:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)
@@ -130,10 +130,11 @@ class DataStreams(APIView):
         """
         logging.debug("GET request to datastreams.")
         data = {}
+        visible = visible_datastreams(request.user)
         if stream_id is not None:
             logging.debug("Request for datastream with id %s", str(stream_id))
             try:
-                stream = DataStream.objects.get(id=stream_id)
+                stream = visible.get(id=stream_id)
             except Exception as e:
                 logging.error("Stream with id %s does not exist.", str(stream_id))
                 data['error'] = "Stream with id %s doesn't exist." % stream_id
@@ -150,15 +151,14 @@ class DataStreams(APIView):
                         data['paths'].append(i.to_dict())
         else:
             logging.debug("Parameters are valid.")
-            if filter is not None:
+            datastreams = visible
+            if filter is not None and word is not None:
                 if filter == "Stream":
-                    datastreams = DataStream.objects.filter(name__contains=word)
-                if filter == "Sensor":
-                    datastreams = DataStream.objects.filter(sensor__uuid__contains=word)
-                if filter == "Folder":
-                    datastreams = DataStream.objects.filter(paths__path__contains=word)
-            else:
-                datastreams = DataStream.objects.all()
+                    datastreams = visible.filter(name__contains=word)
+                elif filter == "Sensor":
+                    datastreams = visible.filter(sensor__uuid__contains=word)
+                elif filter == "Folder":
+                    datastreams = visible.filter(paths__path__contains=word).distinct()
             datastreams = datastreams.all()
             data['datastreams'] = [i.to_dict() for i in datastreams]
     
@@ -195,6 +195,15 @@ class DataStreams(APIView):
             return Response({'error': 'no id'})
 
         logging.debug("Request body: %s", data)
+        try:
+            visible = visible_datastreams(request.user).filter(id=stream_id).exists()
+        except ValidationError:
+            visible = False
+        if not visible:
+            return Response({'error': "Stream with id %s doesn't exist." % stream_id})
+        if not request.user.is_superuser:
+            # The GUI sends the whole stream; keep only what group members may change.
+            data = {key: value for key, value in data.items() if key in DATASTREAM_EDITABLE_FIELDS}
         data['id'] = stream_id
         try:
             stream = DataStreams.updateStream(data)

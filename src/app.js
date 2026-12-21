@@ -31,6 +31,11 @@ angular.module('teleceptor', ['ngRoute', 'ngMaterial', 'ADM-dateTimePicker'])
     .component('jsoncomponent', jsoncomponent)
     .service('apiService', apiService)
     .service('infoService', infoService)
+    .config(['$httpProvider', ($httpProvider) => {
+        // Send Django's CSRF token with API writes (session login).
+        $httpProvider.defaults.xsrfCookieName = 'csrftoken';
+        $httpProvider.defaults.xsrfHeaderName = 'X-CSRFToken';
+    }])
     .config(['$routeProvider', ($routeProvider) => {
         $routeProvider
             .when('/', {

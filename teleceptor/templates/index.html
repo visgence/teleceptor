@@ -14,6 +14,7 @@
     <script type="text/javascript">
         var version = "{{version | safe  }}"
         var gitCommit = "{{gitCommit}}"
+        var isSuperuser = {{ isSuperuser|yesno:"true,false" }}
     </script>
 </head>
 

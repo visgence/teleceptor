@@ -1,6 +1,7 @@
 """Django Models"""
 import json
 import ulid
+from django.contrib.auth.models import Group
 from django.db import models
 from django_ulid.models import ULIDField
 from django.conf import settings
@@ -156,6 +157,12 @@ class Sensor(models.Model):
     last_calibration = models.ForeignKey('Calibration', on_delete=models.CASCADE, related_name="last_calibration", null=True, blank=True)
     message_queue = models.ForeignKey(MessageQueue, on_delete=models.CASCADE, related_name='message_queue', null=True, blank=True)
     meta_data = models.JSONField(null=True, blank=True)
+    # Members of these groups can see this sensor, its datastream and its readings.
+    # Superusers see every sensor.
+    groups = models.ManyToManyField(Group, blank=True, related_name='sensors')
+
+    def __str__(self):
+        return self.uuid
 
     def to_dict(self):
         """dict"""

@@ -26,10 +26,13 @@ import re
 import time
 
 from teleceptor.models import DataStream, SensorReading, Sensor
+from django.core.exceptions import ValidationError
+from teleceptor.access import ReadOnlyUnlessSuperuser, visible_datastreams
 from django.conf import settings
 
 class SensorReadings(APIView):
     exposed = True
+    permission_classes = (ReadOnlyUnlessSuperuser,)
     if settings.DEBUG:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)
     else:
@@ -87,6 +90,12 @@ class SensorReadings(APIView):
         end=request.GET.get('end', None)
         logging.debug("Got clean input arguments %s", str(datastream))
         try:
+            try:
+                visible = visible_datastreams(request.user).filter(id=datastream).exists()
+            except ValidationError:
+                visible = False
+            if not visible:
+                raise ValueError("Datastream %s doesn't exist." % datastream)
             data['readings'] = self.filterReadings(datastream, start, end)
             data['source'] = datastream
         except ValueError as e:

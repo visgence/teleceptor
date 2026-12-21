@@ -37,6 +37,7 @@
 
 import json
 import sys
+from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.conf import settings
@@ -48,7 +49,10 @@ from teleceptor.api import readings, datastreams, messages
 from teleceptor.api.sensors import Sensors
 
 class Station(APIView):
+    """Motes post here without logging in. Do not add authentication."""
     exposed = True
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
 
     if settings.DEBUG:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)

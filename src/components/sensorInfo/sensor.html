@@ -48,7 +48,7 @@
                                         <h5>{{sensor.last_calibration.coefficients}}</h5>
                                     </md-list-item>
                                     <md-divider></md-divider>
-                                    <div class="edit-button">
+                                    <div class="edit-button" ng-if="isSuperuser">
                                         <md-button class="primary-button md-button md-raised md-primary md-ink-ripple" ng-click="EditFields(title)">
                                             <span class="ng-span" /> Edit
                                             <div class="md-ripple-container"></div>
@@ -138,7 +138,7 @@
                     <!-- End of Calibration Tab -->
 
                     <!-- Entry tab -->
-                    <md-tab id="entry-tab" aria-controls="Entry">
+                    <md-tab id="entry-tab" aria-controls="Entry" ng-if="isSuperuser">
                         <md-tab-label>Entry</md-tab-label>
                         <md-tab-body class="sensor-tab-content">
                             <md-list>

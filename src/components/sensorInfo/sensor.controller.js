@@ -30,6 +30,8 @@ export default class sensorController {
     }
 
     $onInit() {
+        // Sensor fields and manual entry are superuser-only (the server enforces edits).
+        this.$scope.isSuperuser = window.isSuperuser === true;
         // tabs:
         // config, entry, export, command, metatdata, calibrations
         this.$scope.tab = 'config';

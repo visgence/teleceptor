@@ -23,13 +23,13 @@ import logging
 # # Local Imports
 from teleceptor import models
 from teleceptor.models import Sensor, Calibration
+from teleceptor.access import ReadOnlyUnlessSuperuser, visible_sensors
 from django.conf import settings
 
 
 class Sensors(APIView):
     exposed = True
-    permission_classes = ()
-    authentication_classes = ()
+    permission_classes = (ReadOnlyUnlessSuperuser,)
 
     if settings.DEBUG:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)
@@ -55,15 +55,15 @@ class Sensors(APIView):
         if sensor_id is not None:
             logging.debug("Getting single sensor with id %s", str(sensor_id))
             try:
-                sensor = getSensor(sensor_id)
+                sensor = visible_sensors(request.user).get(uuid=sensor_id)
                 data['sensor'] = sensor.to_dict()
             except Exception as e:
                 logging.error("Requested sensor %s does not exist.", str(sensor_id))
                 data['error'] = "Sensor with id %s doesn't exist." % sensor_id
         else:
             logging.debug("Getting all sensors.")
-            sensors = getAllSensors()
-            data['sensors'] = sensors
+            sensors = visible_sensors(request.user).order_by('name')
+            data['sensors'] = [s.to_dict() for s in sensors]
 
         return Response(data)
 

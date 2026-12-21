@@ -112,6 +112,44 @@ Settings are read from environment variables in `teleceptor/settings.py`:
 | `PROD`        | `False`            | Turns on proxy/HTTPS/CSRF settings for running behind a reverse proxy |
 | `HOSTNAME`    | `localhost`        | Public hostname; used for CSRF trusted origins when `PROD=true` |
 
+## Users and access
+
+Every page and API needs a login, except the station API that motes post to.
+**Superusers** see and change everything. Other users see only the sensors assigned to
+their groups, and access follows from a sensor to its datastream and that datastream's
+readings (including readings from earlier sensors on the same datastream).
+
+To give someone access, log in to `/admin/` as a superuser:
+
+1. **Create a group** (Authentication and Authorization → Groups), for example one per
+   customer. The group page has a **Sensors** picker to choose the group's sensors.
+2. Or assign from the sensor list (Teleceptor → Sensors): search for a station prefix
+   such as `current_monitor_3844be0ea00c`, select the sensors, choose **Add selected
+   sensors to group**, pick the group in the box next to it and click Go.
+3. **Create the user** (Users → Add user) and add them to the group. Leave *Staff status*
+   off so they cannot open the admin.
+
+What group members can do in the GUI:
+
+- See graphs, readings, sensor info and calibrations for their sensors.
+- Edit a datastream's name, description, paths and min/max.
+- Not edit sensors (units, calibration, uuid) or use the manual entry tab; those are
+  superuser-only.
+
+New sensors created by a station post have no groups, so only superusers see them until
+they are assigned. When a sensor is replaced, add the new sensor to the same groups,
+because access follows the datastream's current sensor.
+
+### API keys
+
+Scripts and tools such as Grafana use an API key instead of a browser login. In the admin,
+create a user for the tool, add it to the groups whose sensors it should see, then create a
+key for it under Auth Token → Tokens. The client sends it as a header:
+
+```bash
+curl -H 'Authorization: Token <key>' http://localhost:8008/api/sensors
+```
+
 ## Running everything in containers
 
 `compose.yaml` runs Postgres and the app together. The app image builds the front end
