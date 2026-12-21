@@ -289,15 +289,19 @@ it is sent. Sensors and datastreams are created automatically.
 **[docs/api.md](docs/api.md) is the full API reference:** the station format and response,
 and the sensors, datastreams, readings and calibrations endpoints with their permissions.
 
-# Sensor Firmware
+# Sensors
 
-Sensor firmware can be found in the [SensorExamples](SensorExamples) folder. Upload the
-appropriate firmware to your sensor. Motes post straight to the station API; there is no
-basestation or poller.
+Motes post straight to the station API over HTTP; there is no basestation or poller in
+between. Any device or script that can send the JSON in [docs/api.md](docs/api.md) works,
+for example the ESP32 current monitors (`current_monitor_<mac>`), which post once a minute.
+[SensorExamples/solar](SensorExamples/solar) has a Python script that reads a Morningstar
+solar charge controller and posts its values.
 
-The original CherryPy version of Teleceptor (with its serial, TCP and xBee pollers and soft
-sensors) has been removed. It is in the git history: `git show 21de55f:README.md`, or check
-out that commit to browse it.
+# The original CherryPy version
+
+The original CherryPy version of Teleceptor, with its serial, TCP and xBee pollers, soft
+sensors and Arduino serial firmware examples, has been removed from `master`. It is kept
+on the **`teleceptor_old`** branch (`git checkout teleceptor_old`).
 
 # Teleceptor Front-End Usage
 
@@ -305,8 +309,10 @@ out that commit to browse it.
 - To look at a certain time period of data, select a range under the _Time Controls_ tab.
   - Hover over the graph to see data points and the time they were collected.
   - Click and drag on part of the graph to zoom in.
-- Some sensor information, such as _Units_ or _Calibration_, can be edited and changes the graph.
+- Superusers can edit sensor information, such as _Units_ or _Calibration_, which changes the graph.
+  Group members can edit the datastream's name, description, paths and min/max (see Users and access).
   - Save after editing so the configuration is kept.
+  - A mote that sends `units` or `description` overwrites those on its next post.
   - _Metadata_ cannot be changed here. Change it in the firmware and re-upload the firmware to the sensor. (_See Teleceptor Concepts_)
 - If the page looks out of date after an update, reload without cache (_Ctrl+Shift+R_ in most browsers).
 
@@ -314,15 +320,18 @@ out that commit to browse it.
 
 ## Sensor
 
-The source that posts data to the Teleceptor station API. Its data must include the
-sensor's uuid and the names of each input/output.
-You can find example firmware and software in the SensorExamples folder.
+One measurement channel on a mote, identified by its uuid (the mote's uuid plus the
+channel name, e.g. `current_monitor_3844be0ea00c_adc0`). Sensors are created automatically
+the first time a mote posts them to the station API. Access is granted per sensor through
+groups.
 
 ## Datastream
 
 Datastreams connect sensors to readings. If a sensor fails or is replaced, its uuid
 changes but its stream and history stay intact. They also organize streams in the front end.
-Datastreams are created automatically when a sensor posts to the station API.
+Datastreams are created automatically when a sensor posts to the station API. To swap
+in a replacement sensor, change the datastream's sensor in the admin, and add the new
+sensor to the same groups so its users keep access to the history.
 
 ## Sensor Reading
 
