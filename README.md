@@ -86,6 +86,8 @@ python manage.py test teleceptor
 ```
 
 Django creates and drops a separate `test_tele` database, so your data is not touched.
+`npm test` runs the same thing, and `npm run lint` runs the HTML, SCSS, JavaScript and
+Python (pylint errors-only) linters.
 
 ### Front-end development
 
@@ -282,22 +284,20 @@ curl -X POST -H 'Content-Type: application/json' http://localhost:8008/api/stati
 ```
 
 Every sensor must include a `timestamp` (the time of its calibration) the first time
-it is sent. Sensors and datastreams are created automatically. The full format is
-described in the docstring in `teleceptor/api/station.py`.
+it is sent. Sensors and datastreams are created automatically.
 
-Other endpoints (log in first, or use the browsable API at the same URLs):
-
-- `GET /api/sensors`, `GET /api/sensors/<uuid>`
-- `GET /api/datastreams`, `GET /api/datastreams/<id>`
-- `GET /api/readings/`, `GET /api/calibrations`
+**[docs/api.md](docs/api.md) is the full API reference:** the station format and response,
+and the sensors, datastreams, readings and calibrations endpoints with their permissions.
 
 # Sensor Firmware
 
 Sensor firmware can be found in the [SensorExamples](SensorExamples) folder. Upload the
-appropriate firmware to your sensor.
+appropriate firmware to your sensor. Motes post straight to the station API; there is no
+basestation or poller.
 
-The serial, TCP and xBee pollers and the soft sensors from the old CherryPy version have
-not been ported to Django yet. They are kept in `teleceptor_old/` for reference.
+The original CherryPy version of Teleceptor (with its serial, TCP and xBee pollers and soft
+sensors) has been removed. It is in the git history: `git show 21de55f:README.md`, or check
+out that commit to browse it.
 
 # Teleceptor Front-End Usage
 
