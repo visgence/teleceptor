@@ -12,6 +12,6 @@ def index(request):
             "src": src['chunks']['app'][0]['name'],
             "vendor": vendor['chunks']['vendor'][0]['name'],
             "version": 'Tele Django',
-            "buildDate": '2024'
+            "gitCommit": settings.GIT_COMMIT,
         }
     return render(request, "index.html", context)

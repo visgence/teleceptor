@@ -12,9 +12,26 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 
 from pathlib import Path
 import os
+import subprocess
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _git_commit():
+    """Short hash of the deployed commit, shown in the GUI. GIT_COMMIT env overrides."""
+    if os.environ.get('GIT_COMMIT'):
+        return os.environ['GIT_COMMIT']
+    try:
+        return subprocess.run(
+            ['git', 'rev-parse', '--short', 'HEAD'],
+            cwd=BASE_DIR, capture_output=True, text=True, timeout=5, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return 'unknown'
+
+
+GIT_COMMIT = _git_commit()
 
 
 PROD =  os.environ.get('PROD', 'False').lower() == 'true'
