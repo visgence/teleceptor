@@ -12,6 +12,7 @@ services:
     build:
       context: .
       dockerfile: ./docker/app/Dockerfile
+    # Only used when PROD is not "true"; in production entrypoint.sh runs gunicorn.
     command: python manage.py runserver 0.0.0.0:8008
     ports:
       - "8008:8008"
