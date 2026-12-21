@@ -1,119 +1,187 @@
 # Teleceptor
 
-Teleceptor is an open-source data logger and feature-rich dashboard.
+Teleceptor is an open-source data logger and dashboard. Sensors ("motes") POST their
+readings to a REST API; the web front end lets you browse datastreams and graph them.
 
-## Features
-
-Data-sources:
-
-- Serial
-- TCP
-- xBee
-- Soft sensors
-
-Database support:
-
-- SQL
-- Postgres
-- ElasticSearch
+Teleceptor is a Django application backed by PostgreSQL, with an AngularJS front end
+built by webpack.
 
 # Getting Started
 
-## Dependencies
+## Requirements
 
-- pip 9.0.1
-- node 6.10.2
-- npm 3.10.10
+| Tool       | Version | Notes                                                    |
+|------------|---------|----------------------------------------------------------|
+| Python     | 3.12    |                                                          |
+| Node.js    | 18      | webpack 3 does not build on newer Node; use `nvm install 18` |
+| PostgreSQL | 14      | Easiest to run in a container (podman or docker)         |
 
-## Setting up Teleceptor backend
+## Local development (Teleceptor local, Postgres in a container)
 
-1. git clone https://github.com/visgence/teleceptor.git
-2. `pip install -r requirements.txt`
-3. run `npm run setupTeleceptor`
-4. To install a local config customizable first run `./teleceptorcmd copyconfig` app will print path
-5. In your config, you can set your Postgres and ElasticSearch settings.
-6. Run command `./teleceptorcmd runserver 0.0.0.0:8000`.
-7. To load test data, run `./teleceptorcmd loadfixtures`.
-8. Set up desired sensors and start collecting data.(_See below for setting up sensors_)
+1. Clone the repo:
 
-## Setting up Teleceptor frontend
+   ```bash
+   git clone https://github.com/visgence/teleceptor.git
+   cd teleceptor
+   ```
 
-1. Run command `npm install`
+2. Start PostgreSQL. With podman (replace `podman` with `docker` if you prefer):
 
-### For development
+   ```bash
+   podman run -d --name teleceptor-pg \
+       -e POSTGRES_DB=tele -e POSTGRES_USER=tele -e POSTGRES_PASSWORD=password \
+       -p 5432:5432 -v teleceptor-pgdata:/var/lib/postgresql/data \
+       docker.io/library/postgres:14
+   ```
 
-2. Run command `npm run start`. This will build the project, sets webpack to watch files, and runs the server at localhost:8000
+   These credentials match the defaults in `teleceptor/settings.py`, so no further
+   configuration is needed. Later, start it again with `podman start teleceptor-pg`.
 
-### For production
+3. Create a virtualenv and install the Python dependencies:
 
-2. Run command `npm run buildProduction`. This only builds the project and runs the optimization plugins for webpack.
-3. Run command `./teleceptorcmd runserver [ip:port]`. Runs the server at ip and port if given, default is 0.0.0.0:8000
+   ```bash
+   python3.12 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-## Example Data
+4. Install the front-end dependencies and build the bundle:
 
-The `./teleceptorcmd loadfixtures` command will run a program that will create two datastreams and fill them with an hours worth of data in the form of a sine curve.
+   ```bash
+   nvm use 18
+   npm install --legacy-peer-deps
+   npm run webpack
+   ```
 
-## Example Sensor
+   This writes `static/dist/` and `webpack-stats.json`, which the index page needs.
 
-The `./teleceptorcmd btcmote` command will run a program that requests data from http://blockchain.info/ticker and sends the data to Teleceptor.
+5. Create the database tables and an admin user:
+
+   ```bash
+   python manage.py migrate
+   python manage.py createsuperuser
+   ```
+
+6. Run the server:
+
+   ```bash
+   python manage.py runserver 0.0.0.0:8008
+   ```
+
+   Open http://localhost:8008 and log in. The Django admin is at http://localhost:8008/admin/.
+
+7. Optionally, load test data (a mote with two sensors and a sine curve of readings):
+
+   ```bash
+   python manage.py loadFixtures            # last 2 hours
+   python manage.py loadFixtures --range day   # also: week, month
+   ```
+
+### Front-end development
+
+`npm run watch` rebuilds the bundle whenever files in `src/` change. `npm start` runs
+the watcher and the Django dev server together (activate the venv first).
+
+`npm run buildProduction` makes a minified build. We don't use webpack's `-p` flag
+because it makes UglifyJS mangle names, which breaks AngularJS dependency injection.
+The production config sets the environment and runs UglifyJS itself.
+
+## Configuration
+
+Settings are read from environment variables in `teleceptor/settings.py`:
+
+| Variable      | Default            | Purpose                                                  |
+|---------------|--------------------|----------------------------------------------------------|
+| `DB_NAME`     | `tele`             | Postgres database                                        |
+| `DB_USER`     | `tele`             | Postgres user                                            |
+| `DB_PASSWORD` | `password`         | Postgres password                                        |
+| `DB_HOST`     | `localhost`        | Postgres host                                            |
+| `DB_PORT`     | `5432`             | Postgres port                                            |
+| `SECRET_KEY`  | insecure dev key   | **Set this in production.**                              |
+| `DEBUG`       | `True`             | Set to `false` in production                             |
+| `PROD`        | `False`            | Turns on proxy/HTTPS/CSRF settings for running behind a reverse proxy |
+| `HOSTNAME`    | `localhost`        | Public hostname; used for CSRF trusted origins when `PROD=true` |
+
+## Running everything in containers
+
+`compose.yaml` runs Postgres and the app together. The app image builds the front end
+and, with `PROD=true`, runs migrations, `collectstatic`, creates the superuser from the
+`DJANGO_SUPERUSER_*` variables, and serves with gunicorn on port 8008.
+
+```bash
+docker compose up --build        # or: podman compose up --build (needs podman-compose)
+```
+
+Change `SECRET_KEY`, the database password and the superuser password before deploying.
+
+# Sending data
+
+Sensors send data with `POST /api/station/` (note the trailing slash). The body is a
+JSON list of motes; each mote describes its sensors under `info` and lists readings
+as `[sensor_name, value, unix_timestamp]`:
+
+```bash
+curl -X POST -H 'Content-Type: application/json' http://localhost:8008/api/station/ -d '[
+  {
+    "info": {
+      "uuid": "mote1",
+      "name": "mote1",
+      "out": [
+        {"name": "temp", "sensor_type": "float", "scale": [1, 0], "timestamp": 1700000000}
+      ]
+    },
+    "readings": [["temp", 21.5, 1700000000]]
+  }
+]'
+```
+
+Every sensor must include a `timestamp` (the time of its calibration) the first time
+it is sent. Sensors and datastreams are created automatically. The full format is
+described in the docstring in `teleceptor/api/station.py`.
+
+Other endpoints (log in first, or use the browsable API at the same URLs):
+
+- `GET /api/sensors`, `GET /api/sensors/<uuid>`
+- `GET /api/datastreams`, `GET /api/datastreams/<id>`
+- `GET /api/readings/`, `GET /api/calibrations`
 
 # Sensor Firmware
 
-Sensor firmware can be found in the [firmware](https://github.com/visgence/teleceptor/tree/master/SensorExamples) folder. Download the appropriate firmware for your type of sensor, and then upload it to your sensor.
+Sensor firmware can be found in the [SensorExamples](SensorExamples) folder. Upload the
+appropriate firmware to your sensor.
 
-## Setting Up Sensors
-
-#### Serial poller
-
-1. Plug in your sensor through a USB port.
-
-- Make sure you have the most current firmware for your sensor.
-
-2. Run command `./teleceptorcmd serialPoller PathOfSensor`. This will begin to look for sensors via USB ports.
-   Note: To find the name of your sensor, in a terminal window, type `ls /dev/tty*`. This will give you a list of all sensors currently connected.
+The serial, TCP and xBee pollers and the soft sensors from the old CherryPy version have
+not been ported to Django yet. They are kept in `teleceptor_old/` for reference.
 
 # Teleceptor Front-End Usage
 
 - To view sensor data that has been collected, click on a sensor stream under the _Stream Select_ tab.
 - To look at a certain time period of data, select a range under the _Time Controls_ tab.
-  - Specific data can also be viewed by hovering the mouse on the graph to observe data points and the time it was collected.
-  - By clicking and dragging on a certain part of the graph, you can zoom-in on points.
-- Some information about the sensor is editable and will change the graph accordingly such as _Units_ or _Calibration_.
-  - Be sure to save after editing so the configuration information to be available later.
-  - _Metadata_ cannot be changed. However, you can change it in the firmware and then re-upload the firmware to the sensor. (_See Teleceptor Concepts_)
-- If you download updates from Teleceptor but and are not sure if the webpage is up-to-date as well, clear your web browser's cache:
-  - **Chrome:** Right-click in a blank spot on the page -> Inspect element -> Settings (gear symbol) -> Disable cache (while DevTools is open) -> Refresh the page
-  - **Mozilla Firefox**: _ctrl+Shift+R_ will reload the page without cache and/or _ctrl+Shift+Delete_ -> Details -> Cache checkbox -> Clear Now
-
-## Setting up an mFi
-
-- cd .ssh
-- ssh-keygen
-- cat id_rsa.pub
-- copy the key given
-- ssh to mFi
-- vim authorized_keys
-- paste key
-- chmod 600 authorized_keys
-- enter 'save' in command line
+  - Hover over the graph to see data points and the time they were collected.
+  - Click and drag on part of the graph to zoom in.
+- Some sensor information, such as _Units_ or _Calibration_, can be edited and changes the graph.
+  - Save after editing so the configuration is kept.
+  - _Metadata_ cannot be changed here. Change it in the firmware and re-upload the firmware to the sensor. (_See Teleceptor Concepts_)
+- If the page looks out of date after an update, reload without cache (_Ctrl+Shift+R_ in most browsers).
 
 # Teleceptor Concepts
 
 ## Sensor
 
-The source location that posts data to the Teleceptor station api. Base data must include the sensors uuid and the names for each input/output source.
+The source that posts data to the Teleceptor station API. Its data must include the
+sensor's uuid and the names of each input/output.
 You can find example firmware and software in the SensorExamples folder.
 
 ## Datastream
 
-Datastreams connect sensors to readings. If a sensor should fail or need to be replaced, it's uuid will change however its stream and history should remain intact. They also serve as an organizational tool for the front end.
-Datastreams are automatically created when a Sensor posts to the Teleceptor station api.
+Datastreams connect sensors to readings. If a sensor fails or is replaced, its uuid
+changes but its stream and history stay intact. They also organize streams in the front end.
+Datastreams are created automatically when a sensor posts to the station API.
 
 ## Sensor Reading
 
-The raw value coming from a sensor attached to a timestamp of when the reading occurred and the data stream that it is connected to.
-
-In the teleceptor/api folder, you will find a more detailed guide on how the [api](https://github.com/visgence/teleceptor/tree/dev/teleceptor/api) works.
+The raw value from a sensor, with the timestamp of when the reading occurred and the
+datastream it belongs to.
 
 ## License
 
@@ -131,7 +199,3 @@ In the teleceptor/api folder, you will find a more detailed guide on how the [ap
 
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>
-
-Notes:
-we don't run webpack using the '-p' flag in production because this auto sets uglyifly to use mangle which breaks angular.
-Instead we define the production environment ourselves and run uglyifly ourselves.

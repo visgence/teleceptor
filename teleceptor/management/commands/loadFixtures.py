@@ -1,82 +1,86 @@
 """
 loadFixtures.py
 
-Adds two sensors and two datastreams
-Then adds sensor readings in the form of a sine curve.
+Adds a test mote with two sensors (and their datastreams), then fills them
+with readings in the form of a sine curve.
 
+Usage:
+    python manage.py loadFixtures [--range 2hour|day|week|month]
+
+Readings go straight through the same code path as POST /api/station/, so the
+web server does not need to be running.
 """
 
-import sys
-import ulid
-import json
-from time import time
 import math
-import requests
 import logging
-from django.conf import settings
+from time import time
+
 from django.core.management.base import BaseCommand
+
+from teleceptor.api.station import update_motes
+
+
+TIME_RANGES = {
+    '2hour': 7200,
+    'day': 86400,
+    'week': 604800,
+    'month': 2592000,
+}
+
+# Seconds between generated readings.
+INTERVAL = 10
 
 
 class Command(BaseCommand):
-    # Loads two sensors, two datastreams, and some readings
-    def handle(self, *args, **kwargs):
+    help = "Load a test mote with two sensors and sine-curve readings."
 
-        if settings.DEBUG:
-            logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.DEBUG)
-        else:
-            logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.INFO)
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--range',
+            choices=TIME_RANGES.keys(),
+            default='2hour',
+            help="How far back to generate readings (default: 2hour).",
+        )
 
-        serverURL = "http://0.0.0.0:8000/api/station"
-        jsonExample = [{
+    def handle(self, *args, **options):
+        now = time()
+        mote = {
             "info": {
                 "uuid": "mote123",
                 "name": "myfirstmote",
                 "description": "My first mote",
                 "out": [],
-                "in":[{
+                "in": [{
                     "name": "1N1",
                     "sensor_type": "float",
-                    "timestamp": 30000,
+                    "timestamp": now,
                     "meta_data": {
                         'meta title': 'meta description'
                     }
                 }, {
                     "name": "1N2",
                     "sensor_type": "float",
-                    "timestamp": 30000,
+                    "timestamp": now,
                     "meta_data": {
                         'meta title': 'meta description'
                     }
                 }]
             },
-            "readings": [
-                ["1N1", 99, time()],
-                ["1N1", 129, time() - 20],
-                ["1N1", 29, time() - 40],
-            ]
-        }]
-        timeRanges = {
-            '2hour': 7200,
-            "day": 86400,
-            "week": 604800,
-            "month": 18144000
+            "readings": []
         }
 
-        defaultRange = timeRanges['2hour']
-        now = time()
-        lastWeek = now - defaultRange
-        if range is not None and range in timeRanges:
-            lastWeek = now - timeRanges[range]
-
+        start = now - TIME_RANGES[options['range']]
+        t = now
         counter = 0
-        while now >= lastWeek:
-            jsonExample[0]["readings"].append(["1N1", 400 * math.sin(0.1 * counter), now])
-            jsonExample[0]["readings"].append(["1N2", 600 * math.sin(0.1 * counter), now])
-            now -= 10
+        while t >= start:
+            mote["readings"].append(["1N1", 400 * math.sin(0.1 * counter), t])
+            mote["readings"].append(["1N2", 600 * math.sin(0.1 * counter), t])
+            t -= INTERVAL
             counter += 1
 
-        logging.debug("Sending post")
-        response = requests.post(serverURL, data=json.dumps(jsonExample))
-        logging.debug("Response:")
-        logging.debug(response)
-
+        logging.debug("Loading %d readings", len(mote["readings"]))
+        update_motes([mote])
+        self.stdout.write(self.style.SUCCESS(
+            f"Loaded {len(mote['readings'])} readings for mote {mote['info']['uuid']} "
+            f"({options['range']})"
+        ))

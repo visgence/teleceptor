@@ -35,15 +35,15 @@ class SensorReadings(APIView):
     else:
         logging.basicConfig(format='%(levelname)s:%(asctime)s %(message)s', level=logging.INFO)
     validFilterArgs = {
-        'datastream': '^\d+$',
-        'start':      '^\d+$',
-        'end':        '^\d+$',
-        'points':     '^\d+$',
+        'datastream': r'^\d+$',
+        'start':      r'^\d+$',
+        'end':        r'^\d+$',
+        'points':     r'^\d+$',
         'source':    '^SQL|ElasticSearch$'
     }
     validOperatorArgs = {
         'condense':    '^true|false$',
-        'granularity': '^\d+$'
+        'granularity': r'^\d+$'
     }
 
     def get(self, request, *args, **kwargs):
