@@ -25,6 +25,9 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
     path('admin/', admin.site.urls),
     path('api-auth/', include('rest_framework.urls')),
+    # Motes post to /api/station without the trailing slash. Without this route
+    # Django answers that with a 301, which motes treat as a failure.
+    path('api/station', station.Station.as_view()),
     path('api/station/', station.Station.as_view()),
     path('api/datastreams', datastreams.DataStreams.as_view()),
     path('api/datastreams/<str:datastream>', datastreams.DataStreams.as_view()),

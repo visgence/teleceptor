@@ -77,6 +77,16 @@ built by webpack.
    python manage.py loadFixtures --range day   # also: week, month
    ```
 
+### Tests
+
+With the Postgres container running and the venv active:
+
+```bash
+python manage.py test teleceptor
+```
+
+Django creates and drops a separate `test_tele` database, so your data is not touched.
+
 ### Front-end development
 
 `npm run watch` rebuilds the bundle whenever files in `src/` change. `npm start` runs
@@ -209,15 +219,17 @@ When you no longer need the rollback image, remove it with `podman rmi localhost
 
 # Sending data
 
-Sensors send data with `POST /api/station/`. Include the trailing slash: without it Django
-answers with a redirect, which a POST does not follow reliably, especially behind a reverse
-proxy doing SSL offload. Don't change the station URL or slash handling without testing
-that path. The body is a
-JSON list of motes; each mote describes its sensors under `info` and lists readings
+Sensors send data with `POST /api/station` or `POST /api/station/`; Django accepts both.
+Deployed motes use `/api/station` **without** the slash, because the Caddy front end
+answers `/api/station/` itself with an empty 200 and never forwards it to Teleceptor.
+The station API needs no login, and its URL and payload format must not change without
+updating the motes; the tests in `teleceptor/tests.py` cover both URL forms.
+
+The body is a JSON list of motes; each mote describes its sensors under `info` and lists readings
 as `[sensor_name, value, unix_timestamp]`:
 
 ```bash
-curl -X POST -H 'Content-Type: application/json' http://localhost:8008/api/station/ -d '[
+curl -X POST -H 'Content-Type: application/json' http://localhost:8008/api/station -d '[
   {
     "info": {
       "uuid": "mote1",
